@@ -135,7 +135,7 @@
       <section data-page="help" class="hidden">
         <h2>❔ Steuerung</h2>
         <ul class="m-help">
-          <li><b>Bauen:</b> Gebäude unten wählen (Tasten 1–9, 0, K, U, V, B, N), klicken oder ziehen. Bänder folgen der Zugrichtung.</li>
+          <li><b>Bauen:</b> Gebäude unten wählen (Tasten 1–8, 0, K, U, V, B, N), klicken oder ziehen. Bänder folgen der Zugrichtung.</li>
           <li><b>Drehen:</b> Taste R oder ⟳-Knopf</li>
           <li><b>Abreißen:</b> Taste X oder 🗑-Werkzeug</li>
           <li><b>Techbaum:</b> Taste T oder Knopf oben links</li>
@@ -145,6 +145,16 @@
         </ul>
         <button type="button" class="m-back" data-go="home">← Zurück</button>
       </section>
+    </div>
+  </div>
+
+  <!-- Rezeptwahl der Werkbank -->
+  <div id="recipes" class="hidden">
+    <div class="menu-card">
+      <header class="menu-head"><h1 id="rec-title">Rezept wählen</h1></header>
+      <div id="rec-list" class="rec-list"></div>
+      <p id="rec-hint" class="m-sub"></p>
+      <button id="rec-close" type="button" class="m-back">Schließen</button>
     </div>
   </div>
 

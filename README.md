@@ -89,8 +89,8 @@ Aufgeräumte Draufsicht wie ein Bauplan: Die Kamera schaut fast senkrecht und ge
 
 Gebaut wird mit **Talern** (Anzeige oben rechts). Jede Lieferung an die Zentrale bringt Taler. Verarbeitete Waren sind mehr wert: Jedes Produkt bringt 30 % mehr als seine Zutaten zusammen, plus etwas für die Arbeitszeit. Abreißen erstattet den vollen Preis. Neue Welten starten mit 300 Talern, alte Spielstände bekommen einmalig 1.000.
 
-- Baukosten: Förderband 2 · Kreuzung 4 · Unterführung 15 · Verteiler 20 · Bohrer 25 · Sägewerk 40 · Schmelzofen 60 · Presse 120 · Steinbrecher 150 · Hochofen 300 · Werkbank 400 · Chemiewerk 800 · Fabrikator 1.500 · Zentrifuge 2.500 · Montagehalle 5.000
-- Beispiele für Erlöse je Stück: Holz 1 · Eisenerz 2 · Eisenbarren 5 · Zahnrad 8 · Motor 24 · Steuerchip 65 · Roboterarm 120 · Computer 230 · Raumsonde 1.262
+- Baukosten: Förderband 2 · Kreuzung 4 · Unterführung 15 · Verteiler 20 · Bohrer 25 · Werkbank 40 · Schmelzofen 60 · Presse 120 · Steinbrecher 150 · Hochofen 300 · Chemiewerk 800 · Fabrikator 1.500 · Zentrifuge 2.500 · Montagehalle 5.000
+- Beispiele für Erlöse je Stück: Holzstamm 1 · Eisenerz 2 · Eisenbarren 5 · Zahnrad 8 · Motor 24 · Steuerchip 65 · Roboterarm 120 · Computer 230 · Raumsonde 1.262
 
 ### Förderbänder
 
@@ -110,12 +110,11 @@ Neue Welten sind 160 × 160 Felder groß (vorher 80 × 80) und werden mit Rausch
 
 | Maschine | Rezepte |
 |---|---|
-| Sägewerk | Holz → Bretter |
 | Schmelzofen | Eisenerz → Eisenbarren · Kupfererz → Kupferbarren · Stein → Ziegel · Quarzsand → Glasscheibe · Golderz → Goldbarren |
 | Steinbrecher | Stein → Kies · Bauxit → Tonerde · Schwefel → Schwefelpulver |
 | Presse | Eisenbarren → Zahnrad · Kupferbarren → Kupferdraht · Goldbarren → Golddraht · Aluminiumbarren → Alublech |
 | Hochofen | Eisenbarren + Kohle → Stahlträger · Wolframerz + Kohle → Wolframbarren · Tonerde + Kohle → Aluminiumbarren |
-| Werkbank | Zahnrad + Kupferdraht → Motor · Kupferdraht + Bretter → Platine · Glasscheibe + Kupferdraht → Glühbirne · Stahlträger + Ziegel → Stahlrahmen · Wolframbarren + Stahlträger → Bohrkopf · Uranpellet + Stahlrahmen → Energiezelle · Alublech + Stahlrahmen → Leichtrahmen |
+| Werkbank (Rezept wählen) | Holzstamm → Bretter · 2× Bretter → Holzrahmen · Zahnrad + Kupferdraht → Motor · Kupferdraht + Bretter → Platine · Glasscheibe + Kupferdraht → Glühbirne · Stahlträger + Ziegel → Stahlrahmen · Wolframbarren + Stahlträger → Bohrkopf · Uranpellet + Stahlrahmen → Energiezelle · Alublech + Stahlrahmen → Leichtrahmen |
 | Chemiewerk | Kies + Ziegel → Betonblock · Betonblock + Stahlträger → Stahlbeton · Schwefelpulver + Kohle → Säurekanister · Säurekanister + Bretter → Kunstharz · Säurekanister + Kupferbarren → Batterie · Kunstharz + Kupferdraht → Isolierkabel |
 | Fabrikator | Platine + 2× Golddraht → Steuerchip · Glasscheibe + Golddraht → Solarzelle · Motor + Steuerchip → Roboterarm · 2× Alublech + Motor → Turbine |
 | Zentrifuge | Uranerz → Uranpellet |
@@ -137,22 +136,29 @@ Die **Montagehalle** braucht drei Zutaten gleichzeitig, also am besten von hinte
 
 ### Techbaum
 
-Alles, was an der Zentrale ankommt, landet im Lager. Im Techbaum (Taste T oder Knopf „Techbaum öffnen") gebt ihr es für neue Technik aus. Der Baum hat 28 Techniken in neun Stufen, vom Sägewerk bis zum Start der Raumsonde:
+Alles, was an der Zentrale ankommt, landet im Lager. Im Techbaum (Taste T oder Knopf „Techbaum öffnen") gebt ihr es für neue Technik aus. Der Baum hat 30 Techniken, vom ersten Holzstamm bis zum Start der Raumsonde.
+
+**So fängt es an:** Bohrer in den Wald stellen und 20 Holzstämme zur Zentrale bringen → „Werkstatt“ erforschen: Die Werkbank mit dem Rezept Bretter ist frei. Eine Werkbank auf Bretter stellen und 20 Bretter liefern → „Holzrahmen“ erforschen. Danach eine zweite Werkbank hinter die erste setzen und auf Holzrahmen stellen: Bohrer → Band → Werkbank (Bretter) → Band → Werkbank (Holzrahmen) → Band → Zentrale. Holzrahmen braucht man für die Logistik.
+
+**Werkbank:** Jede Werkbank macht genau ein Rezept. Werkbank antippen (mit der Hand ✋) und Rezept wählen; nach dem Bauen öffnet sich die Auswahl von selbst. Ohne Rezept nimmt sie nichts an (rotes Schild „Rezept wählen“). Neue Rezepte kommen durch Forschung dazu. Alte Spielstände: Sägewerke werden zu Werkbänken mit dem Rezept Bretter.
+
 
 | Technik | Braucht | Kosten | Wirkung |
 |---|---|---|---|
-| Grundlagen | – | – | Einfache Förderbänder, Bohrer, Sägewerk und Schmelzofen. |
-| Logistik | Grundlagen | 20× Bretter + 10× Ziegel | Schaltet Kreuzung und Verteiler frei, Bänder laufen 25 % schneller. |
+| Grundlagen | – | – | Förderbänder, Bohrer und Schmelzofen. |
+| Werkstatt | Grundlagen | 20× Holzstamm | Werkbank mit dem Rezept Bretter. |
+| Holzrahmen | Werkstatt | 20× Bretter | Werkbank-Rezept 2× Bretter → Holzrahmen. |
+| Logistik | Holzrahmen | 10× Holzrahmen + 10× Ziegel | Schaltet Kreuzung und Verteiler frei, Bänder laufen 25 % schneller. |
 | Tunnelbau | Logistik | 30× Bretter + 20× Eisenbarren | Schaltet die Unterführung frei. |
-| Metallbau | Grundlagen | 20× Eisenbarren + 10× Bretter | Schaltet die Presse frei. |
+| Metallbau | Werkstatt | 20× Eisenbarren + 10× Bretter | Schaltet die Presse frei. |
 | Steinbruch | Grundlagen | 20× Ziegel + 10× Eisenbarren | Schaltet den Steinbrecher frei (Kies, Tonerde, Schwefelpulver). |
 | Schnelle Bänder | Logistik | 30× Eisenbarren + 20× Ziegel | Bänder laufen 50 % schneller. |
 | Hochofen | Metallbau | 20× Zahnrad + 30× Ziegel | Schaltet den Hochofen frei (braucht Kohle). |
-| Werkbank | Metallbau | 20× Zahnrad + 20× Kupferdraht | Schaltet die Werkbank frei. |
+| Feinmechanik | Metallbau | 20× Zahnrad + 20× Kupferdraht | Neue Werkbank-Rezepte: Motor, Platine, Glühbirne, Stahlrahmen und mehr. |
 | Scharfe Bohrer | Steinbruch, Metallbau | 30× Kies + 20× Zahnrad | Bohrer arbeiten 25 % schneller. |
-| Turbobänder | Schnelle Bänder, Werkbank | 20× Motor + 15× Platine | Bänder laufen noch einmal 50 % schneller. |
-| Elektrik | Werkbank | 25× Platine + 20× Glühbirne | Alle Maschinen arbeiten 20 % schneller. |
-| Fabrikator | Hochofen, Werkbank | 20× Platine + 20× Stahlträger | Schaltet den Fabrikator frei. |
+| Turbobänder | Schnelle Bänder, Feinmechanik | 20× Motor + 15× Platine | Bänder laufen noch einmal 50 % schneller. |
+| Elektrik | Feinmechanik | 25× Platine + 20× Glühbirne | Alle Maschinen arbeiten 20 % schneller. |
+| Fabrikator | Hochofen, Feinmechanik | 20× Platine + 20× Stahlträger | Schaltet den Fabrikator frei. |
 | Chemie | Steinbruch, Hochofen | 20× Stahlträger + 30× Kies + 20× Glasscheibe | Schaltet das Chemiewerk frei. |
 | Solartechnik | Elektrik, Fabrikator | 20× Solarzelle + 40× Glasscheibe | Maschinen arbeiten 15 % schneller. |
 | Steuerungstechnik | Fabrikator | 15× Steuerchip + 20× Motor | Maschinen arbeiten 25 % schneller. |
@@ -174,7 +180,7 @@ Alles, was an der Zentrale ankommt, landet im Lager. Im Techbaum (Taste T oder K
 
 | | PC | Handy |
 |---|---|---|
-| Bauen | Gebäude wählen (oder Taste 1–9, 0, K, U, V, B, N), klicken/ziehen | Gebäude wählen, tippen/ziehen |
+| Bauen | Gebäude wählen (oder Taste 1–8, 0, K, U, V, B, N), klicken/ziehen | Gebäude wählen, tippen/ziehen |
 | Drehen | R | ⟳ |
 | Abreißen | 🗑 wählen oder Taste X, klicken/ziehen | 🗑 wählen, tippen |
 | Kamera | WASD, Leertaste/mittlere Maustaste + ziehen, Mausrad zoomt, Q/E oder 🧭 dreht | ✋ + ziehen, zwei Finger zoomen und drehen, 🧭 dreht |

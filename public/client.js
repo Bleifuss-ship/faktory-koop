@@ -25,6 +25,8 @@
   let busy = new Map();
   let research = null;
   let unlocked = [];
+  let recipesOpen = []; // freigeschaltete Werkbank-Rezepte
+  let pendingPick = null; // gerade gesetzte Werkbank: Rezeptwahl öffnen, sobald sie da ist
   let beltSpeed = 0.125;
   let players = [];
   let cursors = new Map();
@@ -114,6 +116,7 @@
           const before = unlocked.join();
           research = m.research;
           unlocked = m.unlocked;
+          if (m.recipes) recipesOpen = m.recipes;
           beltSpeed = m.beltSpeed;
           if (before !== unlocked.join()) buildToolbar();
           renderResearch();
@@ -144,6 +147,7 @@
     for (const b of w.buildings) addBuilding(b);
     research = w.research;
     unlocked = w.unlocked;
+    recipesOpen = w.recipes || [];
     beltSpeed = w.beltSpeed;
     setMoney(w.money || 0, true);
     if (r3d) r3d.setWorld(world);
@@ -372,7 +376,14 @@
   }
 
   function applyChange(c) {
-    if (c.op === 'add') addBuilding(c.b);
+    if (c.op === 'add') {
+      addBuilding(c.b);
+      if (pendingPick && c.b.kind === 'werkbank' && c.b.x === pendingPick.x && c.b.y === pendingPick.y && !c.b.rec) { pendingPick = null; openRecipePicker(c.b); }
+    } else if (c.op === 'rec') {
+      const b = world.buildings.get(c.id);
+      if (b) { b.rec = c.rec; world.version++; }
+      if (pickerFor && pickerFor.id === c.id) renderRecipePicker();
+    }
     else if (c.op === 'del') removeBuilding(c.id);
     else if (c.op === 'research') {
       const done = defs.TECHS.find((t) => t.id === c.id);
@@ -1048,7 +1059,7 @@
       if (!world.w) return;
       updateKeys();
       drawMinimap();
-      r3d.render({ world, items, crossItems, busy, beltSpeed, beltCurve, beltJoin, beltSides, beltMerge, beltPoint, itemPoint, itemStride: ITEM_STRIDE, tunnelRole, lastTickAt, hover, tool, dir, cursors, players, defs, canPlace });
+      r3d.render({ world, items, crossItems, busy, beltSpeed, beltCurve, beltJoin, beltSides, beltMerge, beltPoint, itemPoint, itemStride: ITEM_STRIDE, tunnelRole, itemName: (id) => (defs.ITEMS[id] || {}).name, lastTickAt, hover, tool, dir, cursors, players, defs, canPlace });
       return;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1149,6 +1160,14 @@
       if (b.kind === 'band' || b.kind === 'kreuzung' || b.kind === 'verteiler' || b.kind === 'unterfuehrung') continue;
       const [sx, sy] = toScreen(b.x, b.y);
       drawBuilding(ctx, b.kind, sx, sy, s, b.dir, { size: b.size, busy: busy.get(b.id) });
+      if (defs.BUILDINGS[b.kind] && defs.BUILDINGS[b.kind].chooseRecipe) {
+        // gewähltes Rezept als kleines Symbol, ohne Rezept ein Fragezeichen
+        const r = s * 0.2;
+        ctx.fillStyle = b.rec ? '#ffffff' : '#ff6b5a';
+        ctx.beginPath(); ctx.arc(sx + s * 0.8, sy + s * 0.2, r, 0, Math.PI * 2); ctx.fill();
+        if (b.rec) drawItem(ctx, b.rec, sx + s * 0.8, sy + s * 0.2, r * 1.7);
+        else { ctx.fillStyle = '#fff'; ctx.font = `900 ${r * 1.4}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', sx + s * 0.8, sy + s * 0.21); }
+      }
     }
 
     // Vorschau
@@ -1300,17 +1319,65 @@
     }
   }
 
+  // ---------- Rezeptwahl der Werkbank ----------
+  let pickerFor = null;
+  function openRecipePicker(b) {
+    pickerFor = b;
+    renderRecipePicker();
+    $('recipes').classList.remove('hidden');
+  }
+  function closeRecipePicker() { pickerFor = null; $('recipes').classList.add('hidden'); }
+  function renderRecipePicker() {
+    const b = pickerFor && world.buildings.get(pickerFor.id);
+    if (!b) { closeRecipePicker(); return; }
+    $('rec-title').textContent = defs.BUILDINGS[b.kind].name + ': Rezept wählen';
+    const list = $('rec-list');
+    list.innerHTML = '';
+    for (const r of defs.RECIPES[b.kind]) {
+      const open = recipesOpen.includes(r.out);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rec' + (b.rec === r.out ? ' on' : '');
+      btn.disabled = !open;
+      const ins = document.createElement('span');
+      ins.className = 'rec-in';
+      for (const [k, n] of Object.entries(r.in)) {
+        const it = document.createElement('span');
+        it.className = 'rec-item';
+        it.appendChild(iconCanvas((c) => drawItem(c, k, 36, 36, 60)));
+        it.append((n > 1 ? n + '× ' : '') + defs.ITEMS[k].name);
+        ins.appendChild(it);
+      }
+      const out = document.createElement('span');
+      out.className = 'rec-item rec-out';
+      out.appendChild(iconCanvas((c) => drawItem(c, r.out, 36, 36, 60)));
+      out.append(defs.ITEMS[r.out].name);
+      btn.append(ins, Object.assign(document.createElement('b'), { textContent: '→' }), out);
+      if (!open) {
+        const t = defs.TECHS.find((x) => (x.recipes || []).includes(r.out));
+        btn.title = t ? 'Erforschen: ' + t.name : 'Noch nicht erforscht';
+        btn.appendChild(Object.assign(document.createElement('small'), { textContent: '🔒 ' + (t ? t.name : '') }));
+      }
+      btn.onclick = () => { send({ t: 'recipe', id: b.id, out: r.out }); b.rec = r.out; world.version++; closeRecipePicker(); updateInfo(); };
+      list.appendChild(btn);
+    }
+    $('rec-hint').textContent = b.rec ? 'Beim Umstellen gehen angefangene Zutaten verloren.' : 'Ohne Rezept nimmt die Werkbank nichts an.';
+  }
+  $('rec-close').addEventListener('click', closeRecipePicker);
+  $('recipes').addEventListener('click', (e) => { if (e.target === $('recipes')) closeRecipePicker(); });
+
   function updateInfo() {
     let text = '';
     if (defs && defs.BUILDINGS[tool]) {
       const d = defs.BUILDINGS[tool];
       text = `${d.name} (${fmt((defs.COSTS && defs.COSTS[tool]) || 0)} Taler): ${d.desc}`;
-      const rec = defs.RECIPES[tool];
-      if (rec) text += '  ' + rec.map((r) => Object.keys(r.in).map((k) => defs.ITEMS[k].name).join(' + ') + ' → ' + defs.ITEMS[r.out].name).join(' · ');
+      const rec = d.chooseRecipe ? defs.RECIPES[tool].filter((r) => recipesOpen.includes(r.out)) : defs.RECIPES[tool];
+      if (rec && rec.length) text += '  ' + rec.map((r) => Object.keys(r.in).map((k) => defs.ITEMS[k].name).join(' + ') + ' → ' + defs.ITEMS[r.out].name).join(' · ');
     } else if (hover) {
       const b = world.grid.get(hover.x + ',' + hover.y);
       const t = world.tiles[hover.y * world.w + hover.x];
       if (b && b.kind === 'zentrale') text = 'Zentrale: Hierhin liefern. Jede Lieferung bringt Taler und füllt das Lager für die Forschung.';
+      else if (b && defs.BUILDINGS[b.kind].chooseRecipe) text = defs.BUILDINGS[b.kind].name + (b.rec ? ': Rezept ' + defs.ITEMS[b.rec].name + (busy.get(b.id) ? ' (arbeitet)' : '') + ' · antippen zum Ändern' : ': kein Rezept · antippen und Rezept wählen');
       else if (b) text = defs.BUILDINGS[b.kind].name + (busy.get(b.id) ? ' (stellt ' + defs.ITEMS[busy.get(b.id)].name + ' her)' : '');
       else if (defs && defs.DEPOSITS[t]) text = 'Vorkommen: ' + defs.ITEMS[defs.DEPOSITS[t]].name;
       else if (t === '~') text = 'Wasser: Hier gehen nur Förderbänder (als Brücke).';
@@ -1496,6 +1563,7 @@
       cells.push({ x: cx, y: cy, dir });
       send({ t: 'place', kind: 'band', cells });
     } else {
+      if (!from && defs.BUILDINGS[tool] && defs.BUILDINGS[tool].chooseRecipe) pendingPick = { x: cell.x, y: cell.y };
       send({ t: 'place', kind: tool, x: cell.x, y: cell.y, dir });
     }
   }
@@ -1520,7 +1588,7 @@
     const cell = cellAt(e.clientX, e.clientY);
     hover = cell;
     if (e.button === 1 || spaceDown || (tool === 'hand' && e.button === 0)) {
-      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, camx: cam.x, camy: cam.y };
+      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, camx: cam.x, camy: cam.y, tap: tool === 'hand' && e.button === 0 && !spaceDown, cell };
       if (r3d) r3d.panStart(e.clientX, e.clientY);
     } else if (e.button === 2) {
       // Rechtsklick macht absichtlich nichts (kein Abreißen mehr)
@@ -1569,6 +1637,11 @@
   });
 
   function endPointer(e) {
+    // Kurz angetippt (nicht verschoben): Werkbank öffnet die Rezeptwahl
+    if (e.type === 'pointerup' && drag && drag.tap && pointers.size === 1 && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) {
+      const b = world.grid.get(drag.cell.x + ',' + drag.cell.y);
+      if (b && defs && defs.BUILDINGS[b.kind] && defs.BUILDINGS[b.kind].chooseRecipe) openRecipePicker(b);
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) drag = null;
@@ -1598,7 +1671,8 @@
     if (k === 't') { if ($('techtree').classList.contains('hidden')) openTechTree(); else $('techtree').classList.add('hidden'); }
     if (k === 'escape') {
       // Esc schließt zuerst den Techbaum, dann das Werkzeug, dann öffnet es das Menü
-      if (!$('techtree').classList.contains('hidden')) $('techtree').classList.add('hidden');
+      if (!$('recipes').classList.contains('hidden')) closeRecipePicker();
+      else if (!$('techtree').classList.contains('hidden')) $('techtree').classList.add('hidden');
       else if (!$('pause').classList.contains('hidden')) closePause();
       else if (tool !== 'hand') setTool('hand');
       else if (me) openPause();
