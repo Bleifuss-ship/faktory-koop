@@ -992,6 +992,15 @@ function create(canvas) {
     }
   }
 
+  const badgeCache = new Map();
+  function recipeBadge(name) {
+    const key = name || '?';
+    if (!badgeCache.has(key)) {
+      const tex = name ? labelTexture(name, '#ffffff', '#2b3142') : labelTexture('Rezept wählen', '#ff6b5a', '#ffffff');
+      badgeCache.set(key, new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    }
+    return badgeCache.get(key);
+  }
   function labelTexture(text, bg, fg) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 102;
@@ -1168,6 +1177,7 @@ function create(canvas) {
     buildDeposits(world);
   }
 
+  let itemNameFn = null;
   let curveFn = null, joinFn = null, sidesFn = null, tunnelFn = null;
   function syncBuildings(world) {
     if (world.version === builtVersion) return;
@@ -1176,7 +1186,7 @@ function create(canvas) {
     // Maschinen und Zentrale als eigene Objekte
     for (const [id, g] of groups) {
       const b = world.buildings.get(id);
-      if (!b || b.dir !== g.userData.dir || (b.kind === 'unterfuehrung' && tunnelFn && JSON.stringify(tunnelFn(b)) !== g.userData.role)) { scene.remove(g); groups.delete(id); }
+      if (!b || b.dir !== g.userData.dir || (b.kind === 'werkbank' && (b.rec || null) !== g.userData.rec) || (b.kind === 'unterfuehrung' && tunnelFn && JSON.stringify(tunnelFn(b)) !== g.userData.role)) { scene.remove(g); groups.delete(id); }
     }
 
     const m4 = new THREE.Matrix4();
@@ -1225,6 +1235,16 @@ function create(canvas) {
       const opt = b.kind === 'unterfuehrung' && tunnelFn ? tunnelFn(b) : {};
       const g = makeBuilding(b.kind, null, opt);
       if (b.kind === 'unterfuehrung') g.userData.role = JSON.stringify(opt);
+      if (b.kind === 'werkbank') {
+        // Schild über der Werkbank: gewähltes Rezept, sonst rotes Fragezeichen
+        g.userData.rec = b.rec || null;
+        const name = b.rec && itemNameFn ? itemNameFn(b.rec) : null;
+        const sp = new THREE.Sprite(recipeBadge(name));
+        sp.position.set(0, 1.05, 0);
+        sp.scale.set(1.1, 0.22, 1);
+        sp.renderOrder = 5;
+        g.add(sp);
+      }
       if (b.kind === 'zentrale') g.position.set(b.x, 0, b.y);
       else { g.position.set(b.x + 0.5, 0, b.y + 0.5); g.rotation.y = -b.dir * Math.PI / 2; }
       g.userData.dir = b.dir;
@@ -1372,7 +1392,7 @@ function create(canvas) {
     const dtSec = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const t = now / 1000;
-    curveFn = s.beltCurve; joinFn = s.beltJoin; sidesFn = s.beltSides; tunnelFn = s.tunnelRole;
+    curveFn = s.beltCurve; joinFn = s.beltJoin; itemNameFn = s.itemName; sidesFn = s.beltSides; tunnelFn = s.tunnelRole;
     syncBuildings(s.world);
     view.az += (view.azTarget - view.az) * Math.min(1, dtSec * 8);
     updateCamera();

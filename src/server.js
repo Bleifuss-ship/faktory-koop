@@ -204,6 +204,12 @@ function startServer(opts = {}) {
           room.dirty = true;
           break;
         }
+        case 'recipe': {
+          const err = w.setRecipe(msg.id, msg.out == null ? null : String(msg.out));
+          if (err) send(ws, { t: 'error', text: err });
+          room.dirty = true;
+          break;
+        }
         case 'cursor':
           player.cursor = { x: +msg.x || 0, y: +msg.y || 0 };
           break;
@@ -234,6 +240,7 @@ function startServer(opts = {}) {
       if (changes.some((c) => c.op === 'research') || w.tick % 5 === 0) {
         msg.research = w.research;
         msg.unlocked = w.unlocked();
+        msg.recipes = w.unlockedRecipes();
         msg.beltSpeed = w.fullState().beltSpeed;
       }
       if (w.tick % 2 === 0) {

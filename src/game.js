@@ -30,7 +30,7 @@ const WATER = '~';
 
 const ITEMS = {
   // Rohstoffe
-  holz: { name: 'Holz', color: '#a0703c', shape: 'log' },
+  holz: { name: 'Holzstamm', color: '#a0703c', shape: 'log' },
   stein: { name: 'Stein', color: '#9aa0a8', shape: 'rock' },
   eisenerz: { name: 'Eisenerz', color: '#9a5a4e', shape: 'rock' },
   kupfererz: { name: 'Kupfererz', color: '#f0943c', shape: 'rock' },
@@ -65,6 +65,7 @@ const ITEMS = {
   // Stufe 3
   motor: { name: 'Motor', color: '#ffb84a', shape: 'box' },
   platine: { name: 'Platine', color: '#3fae6a', shape: 'board' },
+  holzrahmen: { name: 'Holzrahmen', color: '#c99a5a', shape: 'frame' },
   stahlrahmen: { name: 'Stahlrahmen', color: '#5a6a82', shape: 'frame' },
   bohrkopf: { name: 'Bohrkopf', color: '#b4a6ee', shape: 'drill' },
   gluehbirne: { name: 'Glühbirne', color: '#fff2a0', shape: 'bulb' },
@@ -90,9 +91,6 @@ const ITEMS = {
 };
 
 const RECIPES = {
-  saege: [
-    { in: { holz: 1 }, out: 'bretter', time: 15 },
-  ],
   schmelze: [
     { in: { eisenerz: 1 }, out: 'eisenbarren', time: 20 },
     { in: { kupfererz: 1 }, out: 'kupferbarren', time: 20 },
@@ -116,7 +114,10 @@ const RECIPES = {
     { in: { wolframerz: 1, kohle: 1 }, out: 'wolframbarren', time: 35 },
     { in: { tonerde: 1, kohle: 1 }, out: 'aluminium', time: 35 },
   ],
+  // Werkbank: das Rezept wird pro Werkbank gewählt (Klick auf die Werkbank)
   werkbank: [
+    { in: { holz: 1 }, out: 'bretter', time: 15 },
+    { in: { bretter: 2 }, out: 'holzrahmen', time: 25 },
     { in: { zahnrad: 1, kupferdraht: 1 }, out: 'motor', time: 30 },
     { in: { kupferdraht: 1, bretter: 1 }, out: 'platine', time: 25 },
     { in: { glas: 1, kupferdraht: 1 }, out: 'gluehbirne', time: 25 },
@@ -155,14 +156,13 @@ const BUILDINGS = {
   band: { name: 'Förderband', key: '1', desc: 'Transportiert Gegenstände in Pfeilrichtung.' },
   kreuzung: { name: 'Kreuzung', key: 'k', desc: 'Zwei Bänder kreuzen sich, beide laufen geradeaus weiter. Auch direkt auf ein Band setzbar.' },
   bohrer: { name: 'Bohrer', key: '2', desc: 'Auf ein Vorkommen stellen (auch Wald). Gibt Rohstoffe nach vorne aus.' },
-  saege: { name: 'Sägewerk', key: '3', desc: 'Holz → Bretter.' },
+  werkbank: { name: 'Werkbank', key: '3', desc: 'Stellt her, was du einstellst: Werkbank antippen und Rezept wählen (Bretter, Holzrahmen, später Bauteile).', chooseRecipe: true },
   schmelze: { name: 'Schmelzofen', key: '4', desc: 'Erz, Stein, Sand → Barren, Ziegel, Glas.' },
   unterfuehrung: { name: 'Unterführung', key: 'u', desc: 'Zwei Unterführungen in gleicher Richtung (bis zu 4 Felder dazwischen) bilden einen Tunnel: Gegenstände laufen unter allem hindurch.' },
   verteiler: { name: 'Verteiler', key: '5', desc: 'Teilt ein Band auf: Gegenstände gehen abwechselnd nach vorne, rechts und links. Auch direkt auf ein Band setzbar.' },
   presse: { name: 'Presse', key: '6', desc: 'Barren → Zahnrad, Draht, Blech.' },
   brecher: { name: 'Steinbrecher', key: '7', desc: 'Zermahlt Stein, Bauxit und Schwefel.' },
   hochofen: { name: 'Hochofen', key: '8', desc: 'Barren oder Erz + Kohle → Stahl, Wolfram, Aluminium.' },
-  werkbank: { name: 'Werkbank', key: '9', desc: 'Zwei Zutaten → Bauteil.' },
   chemiewerk: { name: 'Chemiewerk', key: '0', desc: 'Beton, Säure, Kunstharz, Batterien und Kabel.' },
   fabrikator: { name: 'Fabrikator', key: 'v', desc: 'Elektronik und Maschinenteile.' },
   zentrifuge: { name: 'Zentrifuge', key: 'b', desc: 'Uranerz → Uranpellet.' },
@@ -172,34 +172,36 @@ const BUILDINGS = {
 // Techbaum: Jede Technik braucht ihre Vorgänger und kostet Gegenstände aus dem Lager der Zentrale.
 // col/row bestimmen nur die Position in der Anzeige.
 const TECHS = [
-  { id: 'grundlagen', name: 'Grundlagen', req: [], cost: {}, unlock: ['band', 'bohrer', 'saege', 'schmelze'], col: 0, row: 3, text: 'Einfache Förderbänder, Bohrer, Sägewerk und Schmelzofen.' },
-  { id: 'logistik', name: 'Logistik', req: ['grundlagen'], cost: { bretter: 20, ziegel: 10 }, unlock: ['kreuzung', 'verteiler'], bonus: { band: 1.25 }, col: 1, row: 1, text: 'Schaltet Kreuzung und Verteiler frei, Bänder laufen 25 % schneller.' },
-  { id: 'tunnelbau', name: 'Tunnelbau', req: ['logistik'], cost: { bretter: 30, eisenbarren: 20 }, unlock: ['unterfuehrung'], col: 2, row: 1, text: 'Schaltet die Unterführung frei: Bänder laufen unter anderen Bändern und Gebäuden hindurch.' },
-  { id: 'metallbau', name: 'Metallbau', req: ['grundlagen'], cost: { eisenbarren: 20, bretter: 10 }, unlock: ['presse'], col: 1, row: 3, text: 'Schaltet die Presse frei.' },
-  { id: 'steinbruch', name: 'Steinbruch', req: ['grundlagen'], cost: { ziegel: 20, eisenbarren: 10 }, unlock: ['brecher'], col: 1, row: 5, text: 'Schaltet den Steinbrecher frei (Kies, Tonerde, Schwefelpulver).' },
-  { id: 'baender1', name: 'Schnelle Bänder', req: ['logistik'], cost: { eisenbarren: 30, ziegel: 20 }, bonus: { band: 1.5 }, col: 2, row: 0, text: 'Bänder laufen 50 % schneller.' },
-  { id: 'feuer', name: 'Hochofen', req: ['metallbau'], cost: { zahnrad: 20, ziegel: 30 }, unlock: ['hochofen'], col: 2, row: 2, text: 'Schaltet den Hochofen frei (braucht Kohle).' },
-  { id: 'handwerk', name: 'Werkbank', req: ['metallbau'], cost: { zahnrad: 20, kupferdraht: 20 }, unlock: ['werkbank'], col: 2, row: 3, text: 'Schaltet die Werkbank frei.' },
-  { id: 'bohrer1', name: 'Scharfe Bohrer', req: ['steinbruch', 'metallbau'], cost: { kies: 30, zahnrad: 20 }, bonus: { bohrer: 1.25 }, col: 2, row: 5, text: 'Bohrer arbeiten 25 % schneller.' },
-  { id: 'baender2', name: 'Turbobänder', req: ['baender1', 'handwerk'], cost: { motor: 20, platine: 15 }, bonus: { band: 1.5 }, col: 3, row: 0, text: 'Bänder laufen noch einmal 50 % schneller.' },
-  { id: 'elektrik', name: 'Elektrik', req: ['handwerk'], cost: { platine: 25, gluehbirne: 20 }, bonus: { maschine: 1.2 }, col: 3, row: 1, text: 'Alle Maschinen arbeiten 20 % schneller.' },
-  { id: 'fabrik', name: 'Fabrikator', req: ['feuer', 'handwerk'], cost: { platine: 20, stahl: 20 }, unlock: ['fabrikator'], col: 3, row: 3, text: 'Schaltet den Fabrikator frei.' },
-  { id: 'chemie', name: 'Chemie', req: ['steinbruch', 'feuer'], cost: { stahl: 20, kies: 30, glas: 20 }, unlock: ['chemiewerk'], col: 3, row: 5, text: 'Schaltet das Chemiewerk frei.' },
-  { id: 'solartechnik', name: 'Solartechnik', req: ['elektrik', 'fabrik'], cost: { solarzelle: 20, glas: 40 }, bonus: { maschine: 1.15 }, col: 4, row: 1, text: 'Maschinen arbeiten 15 % schneller.' },
-  { id: 'automatik', name: 'Steuerungstechnik', req: ['fabrik'], cost: { steuerchip: 15, motor: 20 }, bonus: { maschine: 1.25 }, col: 4, row: 2, text: 'Maschinen arbeiten 25 % schneller.' },
-  { id: 'bohrer2', name: 'Wolframbohrer', req: ['bohrer1', 'fabrik'], cost: { bohrkopf: 10, kies: 40 }, bonus: { bohrer: 1.4 }, col: 4, row: 4, text: 'Bohrer arbeiten 40 % schneller.' },
-  { id: 'kunststoff', name: 'Kunststoffe', req: ['chemie'], cost: { kunstharz: 25, batterie: 10 }, bonus: { bohrer: 1.2 }, col: 4, row: 5, text: 'Bohrer arbeiten 20 % schneller.' },
-  { id: 'leichtbau', name: 'Leichtbau', req: ['fabrik', 'chemie'], cost: { alublech: 30, stahlrahmen: 15 }, bonus: { band: 1.25 }, col: 4, row: 3, text: 'Bänder laufen 25 % schneller.' },
-  { id: 'baender3', name: 'Magnetbänder', req: ['baender2', 'leichtbau'], cost: { turbine: 10, alublech: 40 }, bonus: { band: 1.5 }, col: 5, row: 0, text: 'Bänder laufen noch einmal 50 % schneller.' },
-  { id: 'takt', name: 'Taktstraße', req: ['automatik'], cost: { roboterarm: 20, steuerchip: 20 }, bonus: { maschine: 1.5 }, col: 5, row: 2, text: 'Alle Maschinen arbeiten 50 % schneller.' },
-  { id: 'montage', name: 'Montagehalle', req: ['automatik', 'kunststoff'], cost: { roboterarm: 15, isolierkabel: 20, stahlbeton: 20 }, unlock: ['montagehalle'], col: 5, row: 3, text: 'Schaltet die Montagehalle frei (drei Zutaten).' },
-  { id: 'kernkraft', name: 'Urantechnik', req: ['bohrer2', 'chemie'], cost: { wolframbarren: 20, saeure: 20 }, unlock: ['zentrifuge'], col: 5, row: 5, text: 'Schaltet die Zentrifuge frei (für Uranerz).' },
-  { id: 'reaktor', name: 'Kleinreaktor', req: ['kernkraft'], cost: { energiezelle: 15 }, bonus: { bohrer: 1.5, maschine: 1.25 }, col: 6, row: 5, text: 'Bohrer +50 %, Maschinen +25 %.' },
-  { id: 'helfer', name: 'Helferbots', req: ['montage'], cost: { helferbot: 10 }, bonus: { bohrer: 1.3 }, col: 6, row: 2, text: 'Helferbots warten die Bohrer: +30 %.' },
-  { id: 'rechenzentrum', name: 'Rechenzentrum', req: ['montage'], cost: { computer: 10 }, bonus: { band: 1.2, maschine: 1.1 }, col: 6, row: 3, text: 'Bänder +20 %, Maschinen +10 %.' },
-  { id: 'energie', name: 'Energienetz', req: ['montage', 'reaktor'], cost: { generator: 10 }, bonus: { maschine: 1.3 }, col: 6, row: 4, text: 'Alle Maschinen arbeiten 30 % schneller.' },
-  { id: 'raumfahrt', name: 'Raumfahrt', req: ['helfer', 'rechenzentrum', 'energie'], cost: { solarsegel: 20, computer: 10 }, bonus: { maschine: 1.2 }, col: 7, row: 3, text: 'Bereitet den Start der Raumsonde vor. Maschinen +20 %.' },
-  { id: 'ziel', name: 'Raumsonden-Start', req: ['raumfahrt'], cost: { raumsonde: 10 }, win: true, col: 8, row: 3, text: 'Das große Ziel: 10 Raumsonden. Danach ist die Fabrik fertig!' },
+  { id: 'grundlagen', name: 'Grundlagen', req: [], cost: {}, unlock: ['band', 'bohrer', 'schmelze'], col: 0, row: 3, text: 'Förderbänder, Bohrer und Schmelzofen. Stell einen Bohrer in den Wald und bring 20 Holzstämme zur Zentrale.' },
+  { id: 'werkstatt', name: 'Werkstatt', req: ['grundlagen'], cost: { holz: 20 }, unlock: ['werkbank'], recipes: ['bretter'], col: 1, row: 3, text: 'Schaltet die Werkbank mit dem Rezept Bretter frei.' },
+  { id: 'zimmerei', name: 'Holzrahmen', req: ['werkstatt'], cost: { bretter: 20 }, recipes: ['holzrahmen'], col: 2, row: 2, text: 'Neues Werkbank-Rezept: 2 Bretter → Holzrahmen. Dafür eine zweite Werkbank auf Holzrahmen stellen.' },
+  { id: 'logistik', name: 'Logistik', req: ['zimmerei'], cost: { holzrahmen: 10, ziegel: 10 }, unlock: ['kreuzung', 'verteiler'], bonus: { band: 1.25 }, col: 3, row: 1, text: 'Schaltet Kreuzung und Verteiler frei, Bänder laufen 25 % schneller.' },
+  { id: 'tunnelbau', name: 'Tunnelbau', req: ['logistik'], cost: { bretter: 30, eisenbarren: 20 }, unlock: ['unterfuehrung'], col: 4, row: 1, text: 'Schaltet die Unterführung frei: Bänder laufen unter anderen Bändern und Gebäuden hindurch.' },
+  { id: 'metallbau', name: 'Metallbau', req: ['werkstatt'], cost: { eisenbarren: 20, bretter: 10 }, unlock: ['presse'], col: 3, row: 3, text: 'Schaltet die Presse frei.' },
+  { id: 'steinbruch', name: 'Steinbruch', req: ['grundlagen'], cost: { ziegel: 20, eisenbarren: 10 }, unlock: ['brecher'], col: 3, row: 5, text: 'Schaltet den Steinbrecher frei (Kies, Tonerde, Schwefelpulver).' },
+  { id: 'baender1', name: 'Schnelle Bänder', req: ['logistik'], cost: { eisenbarren: 30, ziegel: 20 }, bonus: { band: 1.5 }, col: 4, row: 0, text: 'Bänder laufen 50 % schneller.' },
+  { id: 'feuer', name: 'Hochofen', req: ['metallbau'], cost: { zahnrad: 20, ziegel: 30 }, unlock: ['hochofen'], col: 4, row: 2, text: 'Schaltet den Hochofen frei (braucht Kohle).' },
+  { id: 'handwerk', name: 'Feinmechanik', req: ['metallbau'], cost: { zahnrad: 20, kupferdraht: 20 }, recipes: ['motor', 'platine', 'gluehbirne', 'stahlrahmen', 'bohrkopf', 'energiezelle', 'leichtrahmen'], col: 4, row: 3, text: 'Neue Werkbank-Rezepte: Motor, Platine, Glühbirne, Stahlrahmen und mehr.' },
+  { id: 'bohrer1', name: 'Scharfe Bohrer', req: ['steinbruch', 'metallbau'], cost: { kies: 30, zahnrad: 20 }, bonus: { bohrer: 1.25 }, col: 4, row: 5, text: 'Bohrer arbeiten 25 % schneller.' },
+  { id: 'baender2', name: 'Turbobänder', req: ['baender1', 'handwerk'], cost: { motor: 20, platine: 15 }, bonus: { band: 1.5 }, col: 5, row: 0, text: 'Bänder laufen noch einmal 50 % schneller.' },
+  { id: 'elektrik', name: 'Elektrik', req: ['handwerk'], cost: { platine: 25, gluehbirne: 20 }, bonus: { maschine: 1.2 }, col: 5, row: 1, text: 'Alle Maschinen arbeiten 20 % schneller.' },
+  { id: 'fabrik', name: 'Fabrikator', req: ['feuer', 'handwerk'], cost: { platine: 20, stahl: 20 }, unlock: ['fabrikator'], col: 5, row: 3, text: 'Schaltet den Fabrikator frei.' },
+  { id: 'chemie', name: 'Chemie', req: ['steinbruch', 'feuer'], cost: { stahl: 20, kies: 30, glas: 20 }, unlock: ['chemiewerk'], col: 5, row: 5, text: 'Schaltet das Chemiewerk frei.' },
+  { id: 'solartechnik', name: 'Solartechnik', req: ['elektrik', 'fabrik'], cost: { solarzelle: 20, glas: 40 }, bonus: { maschine: 1.15 }, col: 6, row: 1, text: 'Maschinen arbeiten 15 % schneller.' },
+  { id: 'automatik', name: 'Steuerungstechnik', req: ['fabrik'], cost: { steuerchip: 15, motor: 20 }, bonus: { maschine: 1.25 }, col: 6, row: 2, text: 'Maschinen arbeiten 25 % schneller.' },
+  { id: 'bohrer2', name: 'Wolframbohrer', req: ['bohrer1', 'fabrik'], cost: { bohrkopf: 10, kies: 40 }, bonus: { bohrer: 1.4 }, col: 6, row: 4, text: 'Bohrer arbeiten 40 % schneller.' },
+  { id: 'kunststoff', name: 'Kunststoffe', req: ['chemie'], cost: { kunstharz: 25, batterie: 10 }, bonus: { bohrer: 1.2 }, col: 6, row: 5, text: 'Bohrer arbeiten 20 % schneller.' },
+  { id: 'leichtbau', name: 'Leichtbau', req: ['fabrik', 'chemie'], cost: { alublech: 30, stahlrahmen: 15 }, bonus: { band: 1.25 }, col: 6, row: 3, text: 'Bänder laufen 25 % schneller.' },
+  { id: 'baender3', name: 'Magnetbänder', req: ['baender2', 'leichtbau'], cost: { turbine: 10, alublech: 40 }, bonus: { band: 1.5 }, col: 7, row: 0, text: 'Bänder laufen noch einmal 50 % schneller.' },
+  { id: 'takt', name: 'Taktstraße', req: ['automatik'], cost: { roboterarm: 20, steuerchip: 20 }, bonus: { maschine: 1.5 }, col: 7, row: 2, text: 'Alle Maschinen arbeiten 50 % schneller.' },
+  { id: 'montage', name: 'Montagehalle', req: ['automatik', 'kunststoff'], cost: { roboterarm: 15, isolierkabel: 20, stahlbeton: 20 }, unlock: ['montagehalle'], col: 7, row: 3, text: 'Schaltet die Montagehalle frei (drei Zutaten).' },
+  { id: 'kernkraft', name: 'Urantechnik', req: ['bohrer2', 'chemie'], cost: { wolframbarren: 20, saeure: 20 }, unlock: ['zentrifuge'], col: 7, row: 5, text: 'Schaltet die Zentrifuge frei (für Uranerz).' },
+  { id: 'reaktor', name: 'Kleinreaktor', req: ['kernkraft'], cost: { energiezelle: 15 }, bonus: { bohrer: 1.5, maschine: 1.25 }, col: 8, row: 5, text: 'Bohrer +50 %, Maschinen +25 %.' },
+  { id: 'helfer', name: 'Helferbots', req: ['montage'], cost: { helferbot: 10 }, bonus: { bohrer: 1.3 }, col: 8, row: 2, text: 'Helferbots warten die Bohrer: +30 %.' },
+  { id: 'rechenzentrum', name: 'Rechenzentrum', req: ['montage'], cost: { computer: 10 }, bonus: { band: 1.2, maschine: 1.1 }, col: 8, row: 3, text: 'Bänder +20 %, Maschinen +10 %.' },
+  { id: 'energie', name: 'Energienetz', req: ['montage', 'reaktor'], cost: { generator: 10 }, bonus: { maschine: 1.3 }, col: 8, row: 4, text: 'Alle Maschinen arbeiten 30 % schneller.' },
+  { id: 'raumfahrt', name: 'Raumfahrt', req: ['helfer', 'rechenzentrum', 'energie'], cost: { solarsegel: 20, computer: 10 }, bonus: { maschine: 1.2 }, col: 9, row: 3, text: 'Bereitet den Start der Raumsonde vor. Maschinen +20 %.' },
+  { id: 'ziel', name: 'Raumsonden-Start', req: ['raumfahrt'], cost: { raumsonde: 10 }, win: true, col: 10, row: 3, text: 'Das große Ziel: 10 Raumsonden. Danach ist die Fabrik fertig!' },
 ];
 // --- Geld ---
 // Baukosten in Talern. Abreißen gibt den vollen Preis zurück.
@@ -207,8 +209,8 @@ const TECHS = [
 const BELT_PARTS = ['kreuzung', 'verteiler', 'unterfuehrung'];
 
 const COSTS = {
-  band: 2, kreuzung: 4, verteiler: 20, unterfuehrung: 15, bohrer: 25, saege: 40, schmelze: 60, presse: 120, brecher: 150,
-  hochofen: 300, werkbank: 400, chemiewerk: 800, fabrikator: 1500, zentrifuge: 2500, montagehalle: 5000,
+  band: 2, kreuzung: 4, verteiler: 20, unterfuehrung: 15, bohrer: 25, werkbank: 40, schmelze: 60, presse: 120, brecher: 150,
+  hochofen: 300, chemiewerk: 800, fabrikator: 1500, zentrifuge: 2500, montagehalle: 5000,
 };
 const START_MONEY = 300;
 // Verkaufswert an der Zentrale: Rohstoffe haben einen Grundwert, jedes Produkt ist
@@ -438,6 +440,38 @@ class World {
 
   doneTechs() { return this.research.done.map((id) => TECH_BY_ID[id]).filter(Boolean); }
 
+  // Freigeschaltete Rezepte für Maschinen mit Rezeptwahl (Werkbank)
+  unlockedRecipes() {
+    const u = new Set();
+    for (const t of this.doneTechs()) (t.recipes || []).forEach((k) => u.add(k));
+    return [...u];
+  }
+
+  // Rezept einer Werkbank einstellen. Gibt null oder einen Fehlertext zurück.
+  setRecipe(id, out) {
+    const b = this.buildings.get(id | 0);
+    if (!b || !BUILDINGS[b.kind] || !BUILDINGS[b.kind].chooseRecipe) return 'Hier gibt es kein Rezept zu wählen';
+    if (out !== null) {
+      if (!RECIPES[b.kind].some((r) => r.out === out)) return 'Dieses Rezept gibt es hier nicht';
+      if (!this.unlockedRecipes().includes(out)) return 'Rezept noch nicht erforscht';
+    }
+    if ((b.state.rec || null) === out) return null;
+    // Beim Umstellen fliegen angefangene Zutaten raus
+    b.state.rec = out;
+    b.state.buf = {};
+    b.state.recipe = null;
+    b.state.t = 0;
+    this.changes.push({ op: 'rec', id: b.id, rec: out });
+    return null;
+  }
+
+  // Rezepte, die eine Maschine gerade benutzen darf
+  machineRecipes(b) {
+    const all = RECIPES[b.kind] || [];
+    if (!BUILDINGS[b.kind] || !BUILDINGS[b.kind].chooseRecipe) return all;
+    return b.state.rec ? all.filter((r) => r.out === b.state.rec) : [];
+  }
+
   unlocked() {
     const u = new Set();
     for (const t of this.doneTechs()) (t.unlock || []).forEach((k) => u.add(k));
@@ -485,7 +519,9 @@ class World {
   }
 
   publicBuilding(b) {
-    return { id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, size: b.size };
+    const p = { id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, size: b.size };
+    if (BUILDINGS[b.kind] && BUILDINGS[b.kind].chooseRecipe) p.rec = b.state.rec || null;
+    return p;
   }
 
   // Gibt null bei Erfolg zurück, sonst einen Fehlertext.
@@ -567,8 +603,8 @@ class World {
       // Nicht von dem Feld annehmen, in das das Gebäude zeigt (frontal)
       return !b.state.item && !fromFront;
     }
-    const recipes = RECIPES[b.kind];
-    if (!recipes || fromFront) return false;
+    if (!RECIPES[b.kind] || fromFront) return false;
+    const recipes = this.machineRecipes(b);
     const buf = b.state.buf || {};
     const have = Object.keys(buf).filter((k) => buf[k] > 0);
     return recipes.some((r) => {
@@ -791,7 +827,7 @@ class World {
       }
       return;
     }
-    const r = RECIPES[b.kind].find((rc) => Object.keys(rc.in).every((k) => (buf[k] || 0) >= rc.in[k]));
+    const r = this.machineRecipes(b).find((rc) => Object.keys(rc.in).every((k) => (buf[k] || 0) >= rc.in[k]));
     if (r) {
       for (const k of Object.keys(r.in)) buf[k] -= r.in[k];
       s.recipe = r;
@@ -831,6 +867,7 @@ class World {
       buildings: [...this.buildings.values()].map((b) => this.publicBuilding(b)),
       research: this.research,
       unlocked: this.unlocked(),
+      recipes: this.unlockedRecipes(),
       beltSpeed: BASE_BELT_SPEED * this.bonus('band'),
       money: this.money,
     };
@@ -842,7 +879,7 @@ class World {
       w: this.w, h: this.h, seed: this.seed, tiles: this.tiles, research: this.research, money: this.money,
       buildings: [...this.buildings.values()].filter((b) => b.kind !== 'zentrale').map((b) => ({
         kind: b.kind, x: b.x, y: b.y, dir: b.dir,
-        state: { item: b.state.item || null, list: b.state.list && b.state.list.length ? b.state.list : null, buf: b.state.buf, out: b.state.out || null, next: b.state.next || 0, h: b.state.h || null, v: b.state.v || null },
+        state: { item: b.state.item || null, list: b.state.list && b.state.list.length ? b.state.list : null, buf: b.state.buf, out: b.state.out || null, rec: b.state.rec || null, next: b.state.next || 0, h: b.state.h || null, v: b.state.v || null },
       })),
     };
   }
@@ -869,17 +906,32 @@ class World {
     }
     // Alte Spielstände ohne Geld bekommen ein Startkapital
     const w = new World({ w: W, h: H, seed: data.seed, tiles, money: typeof data.money === 'number' ? data.money : 1000 });
-    if (research && Array.isArray(research.done)) w.research = { ...freshResearch(), ...research };
+    if (research && Array.isArray(research.done)) {
+      w.research = { ...freshResearch(), ...research };
+      // Holz-Einstieg (Werkstatt, Holzrahmen) kam später dazu: wer schon weiter ist, bekommt ihn mit
+      const d = w.research.done;
+      if (d.some((id) => id !== 'grundlagen') && !d.includes('werkstatt')) d.push('werkstatt');
+      if (d.some((id) => !['grundlagen', 'werkstatt', 'metallbau', 'steinbruch'].includes(id)) && !d.includes('zimmerei')) d.push('zimmerei');
+      w.research.done = d.filter((id) => TECH_BY_ID[id]);
+    }
     for (const b of data.buildings || []) {
       const st = b.state || {};
       const ok = (it) => (it && ITEMS[it] ? it : null);
       const buf = {};
       for (const [k, n] of Object.entries(st.buf || {})) if (ITEMS[k] && n > 0) buf[k] = n;
       // Zusammenführer gibt es nicht mehr als eigenes Bauteil: wird zum Band (führt automatisch zusammen)
-      const kind = b.kind === 'zusammenfuehrer' ? 'band' : b.kind;
+      // Sägewerk gibt es nicht mehr: wird zur Werkbank mit dem Rezept Bretter
+      const kind = b.kind === 'zusammenfuehrer' ? 'band' : b.kind === 'saege' ? 'werkbank' : b.kind;
       if (!BUILDINGS[kind] || w.at(b.x + ox, b.y + oy)) continue;
       const slot = (q) => (q && ITEMS[q.item] && q.d >= 0 && q.d < 4 ? { item: q.item, p: q.p || 0, d: q.d } : null);
       const state = { buf, out: ok(st.out), next: st.next || 0, h: slot(st.h), v: slot(st.v) };
+      if (kind === 'werkbank') {
+        // Rezept übernehmen; alte Werkbänke ohne Rezept raten es aus den Zutaten im Puffer
+        const recs = RECIPES.werkbank;
+        let rec = b.kind === 'saege' ? 'bretter' : recs.some((r) => r.out === st.rec) ? st.rec : null;
+        if (!rec && b.kind === 'werkbank') { const g = recs.find((r) => Object.keys(buf).length && Object.keys(buf).every((k) => r.in[k])); rec = g ? g.out : null; }
+        state.rec = rec;
+      }
       if (kind === 'band' || kind === 'unterfuehrung') {
         // neue Bänder: Liste mit mehreren Gegenständen; alte Spielstände hatten ein einzelnes item
         const list = Array.isArray(st.list) ? st.list.filter((it) => it && ITEMS[it.item]).map((it) => ({ item: it.item, p: Math.min(kind === 'band' ? 1 : TUNNEL_RANGE + 1, Math.max(0, +it.p || 0)) })) : [];

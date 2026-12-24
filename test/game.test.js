@@ -39,10 +39,12 @@ test('Bohrer -> Band -> Schmelzofen -> Band -> Zentrale füllt das Lager', () =>
   assert.ok(!w.research.stock.eisenerz, 'Erz sollte verarbeitet werden');
 });
 
-test('Wald liefert Holz, Sägewerk macht Bretter', () => {
+test('Wald liefert Holz, Werkbank mit Rezept Bretter macht Bretter', () => {
   const w = makeWorld('h');
+  w.research.done.push('werkstatt');
   w.place('bohrer', 2, 10, 0);
-  w.place('saege', 3, 10, 0);
+  w.place('werkbank', 3, 10, 0);
+  w.setRecipe(w.at(3, 10).id, 'bretter');
   for (let x = 4; x <= 8; x++) w.place('band', x, 10, 0);
   run(w, 300);
   assert.ok((w.research.stock.bretter || 0) > 3);
@@ -51,6 +53,9 @@ test('Wald liefert Holz, Sägewerk macht Bretter', () => {
 test('Techbaum: Vorgänger und Kosten werden geprüft', () => {
   const w = makeWorld();
   assert.match(w.doResearch('handwerk'), /Vorgänger/);
+  assert.match(w.doResearch('metallbau'), /Vorgänger/);
+  give(w, 'holz', 20);
+  assert.strictEqual(w.doResearch('werkstatt'), null);
   assert.match(w.doResearch('metallbau'), /fehlen/);
   give(w, 'eisenbarren', 20);
   give(w, 'bretter', 12);
@@ -161,7 +166,7 @@ test('Im Wasser gehen nur Bänder', () => {
   const tiles = '.'.repeat(400).split('');
   tiles[2 * 20 + 2] = '~';
   const w = new World({ w: 20, h: 20, seed: 1, tiles: tiles.join('') });
-  assert.match(w.place('saege', 2, 2, 0), /Wasser/);
+  assert.match(w.place('schmelze', 2, 2, 0), /Wasser/);
   assert.strictEqual(w.place('band', 2, 2, 0), null);
 });
 
@@ -182,12 +187,14 @@ test('Großer Techbaum: jede Technik ist mit den Gebäuden ihrer Vorgänger beza
   const ancestors = (id, set = new Set()) => { for (const q of byId[id].req) if (!set.has(q)) { set.add(q); ancestors(q, set); } return set; };
   for (const t of TECHS) {
     const built = new Set();
-    for (const a of [...ancestors(t.id)]) (byId[a].unlock || []).forEach((k) => built.add(k));
+    const recs = new Set();
+    for (const a of [...ancestors(t.id)]) { (byId[a].unlock || []).forEach((k) => built.add(k)); (byId[a].recipes || []).forEach((k) => recs.add(k)); }
     const have = new Set(Object.values(DEFS.DEPOSITS));
     let grew = true;
     while (grew) {
       grew = false;
       for (const k of built) for (const r of DEFS.RECIPES[k] || []) {
+        if (DEFS.BUILDINGS[k].chooseRecipe && !recs.has(r.out)) continue;
         if (!have.has(r.out) && Object.keys(r.in).every((i) => have.has(i))) { have.add(r.out); grew = true; }
       }
     }
@@ -198,14 +205,18 @@ test('Großer Techbaum: jede Technik ist mit den Gebäuden ihrer Vorgänger beza
   assert.ok(Object.keys(DEFS.BUILDINGS).length >= 13);
   assert.ok(Object.keys(DEFS.DEPOSITS).length >= 11);
   assert.ok(Object.keys(DEFS.ITEMS).length >= 50);
+  // Jedes Werkbank-Rezept wird von einer Technik freigeschaltet
+  const recUnlocks = new Set(TECHS.flatMap((t) => t.recipes || []));
+  for (const r of DEFS.RECIPES.werkbank) assert.ok(recUnlocks.has(r.out), r.out + ' wird nie freigeschaltet');
   // Jedes Gebäude wird von einer Technik freigeschaltet, jeder Gegenstand ist ein Rohstoff oder ein Produkt
   const unlocks = new Set(TECHS.flatMap((t) => t.unlock || []));
   for (const k of Object.keys(DEFS.BUILDINGS)) if (!DEFS.BUILDINGS[k].hidden) assert.ok(unlocks.has(k), k + ' wird nie freigeschaltet');
   const made = new Set([...Object.values(DEFS.DEPOSITS), ...Object.values(DEFS.RECIPES).flat().map((r) => r.out)]);
   for (const i of Object.keys(DEFS.ITEMS)) assert.ok(made.has(i), i + ' kann nicht entstehen');
   // Innerhalb einer Maschine darf kein Rezept eine Teilmenge eines anderen sein
+  // (außer bei Maschinen mit Rezeptwahl, dort entscheidet der Spieler)
   for (const [k, list] of Object.entries(DEFS.RECIPES)) for (const a of list) for (const b of list) {
-    if (a === b) continue;
+    if (a === b || DEFS.BUILDINGS[k].chooseRecipe) continue;
     assert.ok(!Object.keys(a.in).every((i) => b.in[i]), `${k}: ${a.out} steckt in ${b.out}`);
   }
 });
@@ -427,4 +438,62 @@ test('Von der Seite einlaufende Gegenstände gleiten zur Mitte, Kurven starten a
   c.place('band', 5, 5, 0); c.place('band', 5, 4, 1);
   c.insert(c.at(5, 5), 'stein', 1);
   assert.deepStrictEqual(c.at(5, 5).state.list[0], { item: 'stein', p: 0 });
+});
+
+test('Holz-Einstieg: 20 Holzstämme → Werkbank, 20 Bretter → Holzrahmen, Kette bis zur Zentrale', () => {
+  const tiles = '.'.repeat(400).split('');
+  tiles[10 * 20 + 1] = 'h';
+  const w = new World({ w: 20, h: 20, seed: 1, tiles: tiles.join('') }); // Zentrale bei (9..11, 9..11)
+  w.money = 1000;
+  // Am Anfang gibt es keine Werkbank und kein Sägewerk
+  assert.ok(!w.unlocked().includes('werkbank'));
+  assert.ok(!DEFS.BUILDINGS.saege);
+  assert.match(w.place('werkbank', 4, 10, 0), /erforscht/);
+  // Bohrer (Extraktor) im Wald, Holzstämme per Band zur Zentrale
+  w.place('bohrer', 1, 10, 0);
+  for (let x = 2; x <= 8; x++) w.place('band', x, 10, 0);
+  run(w, 2000);
+  assert.ok(w.research.stock.holz >= 20, JSON.stringify(w.research.stock));
+  assert.strictEqual(w.doResearch('werkstatt'), null);
+  assert.deepStrictEqual(w.unlockedRecipes(), ['bretter']);
+  // Werkbank ohne Rezept nimmt nichts an
+  w.remove(3, 10);
+  assert.strictEqual(w.place('werkbank', 3, 10, 0), null);
+  const wb1 = w.at(3, 10);
+  assert.strictEqual(wb1.state.rec || null, null);
+  assert.ok(!w.accepts(wb1, 'holz', 2, 10));
+  assert.match(w.setRecipe(wb1.id, 'holzrahmen'), /erforscht/);
+  assert.strictEqual(w.setRecipe(wb1.id, 'bretter'), null);
+  assert.ok(w.accepts(wb1, 'holz', 2, 10));
+  w.research.stock = {};
+  run(w, 2500);
+  assert.ok(w.research.stock.bretter >= 20, JSON.stringify(w.research.stock));
+  assert.strictEqual(w.doResearch('zimmerei'), null);
+  // Zweite Werkbank mit Rezept Holzrahmen hinter die erste
+  w.remove(5, 10);
+  assert.strictEqual(w.place('werkbank', 5, 10, 0), null);
+  const wb2 = w.at(5, 10);
+  assert.strictEqual(w.setRecipe(wb2.id, 'holzrahmen'), null);
+  assert.ok(!w.accepts(wb2, 'holz', 4, 10));
+  w.research.stock = {};
+  run(w, 3000);
+  assert.ok(w.research.stock.holzrahmen >= 5, JSON.stringify(w.research.stock));
+  // Holzrahmen werden für die nächste Forschung gebraucht
+  assert.ok(TECHS.find((t) => t.id === 'logistik').cost.holzrahmen > 0);
+  // Rezept bleibt beim Speichern erhalten
+  const w2 = World.fromJSON(JSON.parse(JSON.stringify(w.toJSON())));
+  const recs = [...w2.buildings.values()].filter((b) => b.kind === 'werkbank').map((b) => b.state.rec).sort();
+  assert.deepStrictEqual(recs, ['bretter', 'holzrahmen']);
+});
+
+test('Alte Spielstände: Sägewerk wird Werkbank mit Bretter, Forschung bekommt den Holz-Einstieg', () => {
+  const w = makeWorld('h');
+  const data = w.toJSON();
+  data.buildings.push({ kind: 'saege', x: 3, y: 3, dir: 0, state: {} });
+  data.research.done = ['grundlagen', 'logistik'];
+  const w2 = World.fromJSON(data); // kleine Welt wird auf die große Karte erweitert, daher suchen
+  const wb = [...w2.buildings.values()].find((b) => b.kind === 'werkbank');
+  assert.ok(wb && ![...w2.buildings.values()].some((b) => b.kind === 'saege'));
+  assert.strictEqual(wb.state.rec, 'bretter');
+  assert.ok(w2.research.done.includes('werkstatt') && w2.research.done.includes('zimmerei'));
 });
