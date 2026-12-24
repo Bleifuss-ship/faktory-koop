@@ -55,7 +55,7 @@ Ab Version 0.20.0 sucht die App beim Start selbst nach einer neuen Version (GitH
 
 Spielstände bleiben bei jedem Update erhalten.
 
-Eine neue Version veröffentlichen: `version` in `package.json`, `public/version.js` und `android/app/build.gradle` erhöhen (ein Test prüft das), Tag setzen (`git tag v0.20.0 && git push origin v0.20.0`). GitHub baut dann alle drei Dateien und legt ein Release an, das die Apps als Update finden.
+Eine neue Version veröffentlichen: `version` in `package.json`, `public/version.js` und `android/app/build.gradle` erhöhen (ein Test prüft das) und pushen. Sobald die Version neuer ist als das letzte Release, baut GitHub alle drei Dateien und legt automatisch ein Release `v<version>` an, das die Apps als Update finden.
 
 ## Im Browser starten (Server von Hand)
 
